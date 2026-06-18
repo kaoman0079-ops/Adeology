@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Adeology - 4択国試マスター</title>
+    <title>適応症持論 - 4択国試マスター</title>
     <style>
         :root {
             --bg-main: #F4F6F9;
@@ -26,7 +26,7 @@
             -webkit-text-size-adjust: 100%;
         }
         .container { padding: 20px 15px 60px; max-width: 650px; margin: 0 auto; }
-        h1 { font-size: 1.8rem; font-weight: 800; margin: 10px 0 5px; text-align: center; color: var(--primary); }
+        h1 { font-size: 2rem; font-weight: 800; margin: 15px 0 5px; text-align: center; color: var(--primary); letter-spacing: 0.05em; }
         .subtitle { font-size: 0.85rem; color: var(--text-dim); text-align: center; font-weight: 600; margin-bottom: 25px; }
         
         .loading-msg { text-align: center; color: var(--text-dim); font-weight: bold; padding: 40px; }
@@ -39,16 +39,7 @@
             margin-bottom: 20px;
             box-shadow: 0 4px 6px rgba(0,0,0,0.02);
         }
-        .section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
-        .section-header h3 { margin: 0; font-size: 1rem; font-weight: 800; letter-spacing: 0.05em; }
         
-        .all-select-label {
-            display: inline-flex; align-items: center; font-size: 0.85rem; font-weight: bold;
-            background-color: #F8F9FA; padding: 5px 12px; border-radius: 8px; border: 1px solid var(--border); cursor: pointer;
-        }
-        .all-select-label input { margin-right: 5px; }
-
-        .checkbox-group { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
         .btn-label {
             display: block; background-color: #FFF; border: 1px solid var(--border); padding: 14px;
             text-align: center; border-radius: 12px; font-weight: bold; font-size: 0.9rem; cursor: pointer; transition: all 0.15s;
@@ -79,7 +70,7 @@
         }
         .q-card {
             background-color: var(--bg-card); border: 1px solid var(--border); border-radius: 24px;
-            padding: 30px 20px; min-height: 120px; display: flex; flex-direction: column;
+            padding: 35px 20px; min-height: 120px; display: flex; flex-direction: column;
             justify-content: center; align-items: center; text-align: center; box-shadow: 0 4px 12px rgba(0,0,0,0.02); position: relative;
         }
         .card-tag {
@@ -138,23 +129,12 @@
 <body>
 
     <div class="container">
-        <h1>Adeology</h1>
+        <h1>適応症持論</h1>
         <div class="subtitle">4択問題・国家試験徹底対策システム</div>
 
         <div id="loading-view" class="loading-msg">⏳ data.csv を解析中...</div>
 
         <div id="setup-view" style="display: none;">
-            <section>
-                <div class="section-header">
-                    <h3>出題カテゴリ選択</h3>
-                    <label class="all-select-label">
-                        <input type="checkbox" id="all-chapters-checkbox" checked onchange="toggleAllChapters(this)">全選択
-                    </label>
-                </div>
-                <div class="checkbox-group" id="chapters-box-container">
-                    </div>
-            </section>
-
             <section>
                 <h3>出題問数</h3>
                 <select id="quiz-count">
@@ -183,7 +163,7 @@
             </div>
 
             <div class="q-card">
-                <div class="card-tag" id="card-tag">第 0 章</div>
+                <div class="card-tag" id="card-tag">No.1</div>
                 <div class="question-text" id="question-text">問題文</div>
             </div>
 
@@ -222,7 +202,6 @@
 
     <script>
         let database = [];
-        let availableChapters = [];
         let quizQueue = [];
         let currentIndex = 0;
         let score = 0;
@@ -241,16 +220,15 @@
                 })
                 .then(text => {
                     parseCSV(text);
-                    buildChapterFilters();
                     document.getElementById('loading-view').style.display = 'none';
                     document.getElementById('setup-view').style.display = 'block';
                 })
                 .catch(err => {
-                    document.getElementById('loading-view').innerHTML = `<span style="color:var(--error)">❌ エラー: data.csv が見つからないか、構造が空です。リリポストを確認してください。</span>`;
+                    document.getElementById('loading-view').innerHTML = `<span style="color:var(--error)">❌ エラー: data.csv が見つからないか、構造が空です。リポジトリを確認してください。</span>`;
                 });
         }
 
-        // 高精度RFC準拠のCSVパーサー（列ズレを徹底防止）
+        // 超強力・逆算型CSVパーサー（章列があってもなくても、列ズレを自動補正）
         function parseCSV(text) {
             const lines = [];
             let row = [];
@@ -279,71 +257,66 @@
             if (curr || row.length > 0) { row.push(curr.trim()); if (row.some(c => c !== '')) lines.push(row); }
 
             let startIdx = 0;
-            if (lines.length > 0 && (lines[0][0].includes('ch') || lines[0][0].includes('章') || lines[0][0].includes('no'))) {
-                startIdx = 1;
+            if (lines.length > 0 && (lines[0].some(c => c.includes('q') || c.includes('問') || c.includes('no')))) {
+                startIdx = 1; // ヘッダー行をスキップ
             }
 
             for (let i = startIdx; i < lines.length; i++) {
                 const cols = lines[i];
-                if (cols.length < 3) continue;
+                if (cols.length < 6) continue; // 最低でも問題、選択肢4つ、正解の6列が必要
 
-                // フォーマット自動識別ロジック
-                let chapter = cols[0]; // 列1: 章
-                let no = cols[1];      // 列2: 番号
-                let question = cols[2];// 列3: 問題文
+                // 1〜4の正解数値が入っている列を後ろから探す（超安全ロジック）
+                let ansIdx = -1;
+                for (let j = cols.length - 1; j >= 0; j--) {
+                    const val = cols[j].trim();
+                    if (val === '1' || val === '2' || val === '3' || val === '4') {
+                        ansIdx = j;
+                        break;
+                    }
+                }
+
+                if (ansIdx === -1) continue; // 正解番号が見つからない行はスキップ
+
+                let correctAns = parseInt(cols[ansIdx].trim());
+                let explanation = cols.slice(ansIdx + 1).join(', ').trim() || '解説はありません。';
                 
-                let c1 = cols[3] || '';
-                let c2 = cols[4] || '';
-                let c3 = cols[5] || '';
-                let c4 = cols[6] || '';
-                let correctAns = parseInt(cols[7]) || 1;
-                let explanation = cols[8] || '解説はありません。';
+                // 正解の直前4列を「選択肢」として安全に取得
+                let c1 = cols[ansIdx - 4] || '';
+                let c2 = cols[ansIdx - 3] || '';
+                let c3 = cols[ansIdx - 2] || '';
+                let c4 = cols[ansIdx - 1] || '';
+                let choices = [c1, c2, c3, c4].filter(c => c !== '');
 
-                if (question) {
+                // 選択肢のさらに前が「問題文」
+                let qIdx = ansIdx - 5;
+                if (qIdx < 0) qIdx = 0;
+                let question = cols[qIdx];
+                
+                // 問題文のさらに前があれば「問題番号」、無ければ行数を番号にする
+                let no = qIdx > 0 ? cols[qIdx - 1] : (i + 1 - startIdx);
+
+                if (question && choices.length > 0) {
                     database.push({
-                        ch: chapter, no: no, q: question,
-                        choices: [c1, c2, c3, c4].filter(c => c !== ''),
+                        no: no, q: question,
+                        choices: choices,
                         ans: correctAns, exp: explanation
                     });
-                    if (!availableChapters.includes(chapter)) {
-                        availableChapters.push(chapter);
-                    }
                 }
             }
         }
 
-        // CSVから抽出した章リストを元に画面のフィルターボタンを動的生成
-        function buildChapterFilters() {
-            const container = document.getElementById('chapters-box-container');
-            container.innerHTML = '';
-            availableChapters.sort().forEach(ch => {
-                const label = document.createElement('label');
-                label.className = 'btn-label';
-                label.innerHTML = `<input type="checkbox" name="chapter" value="${ch}" checked onchange="onIndividualChange()">${ch}`;
-                container.appendChild(label);
-            });
-        }
-
-        function toggleAllChapters(master) {
-            document.querySelectorAll('input[name="chapter"]').forEach(cb => cb.checked = master.checked);
-        }
-
-        function onIndividualChange() {
-            const cbs = document.querySelectorAll('input[name="chapter"]');
-            document.getElementById('all-chapters-checkbox').checked = (Array.from(cbs).filter(c => c.checked).length === cbs.length);
-        }
-
         function startQuiz() {
-            const selected = Array.from(document.querySelectorAll('input[name="chapter"]:checked')).map(c => c.value);
-            if (selected.length === 0) { alert('出題するカテゴリを1つ以上選んでください。'); return; }
-
-            let filtered = database.filter(item => selected.includes(item.ch));
-            if (filtered.length === 0) { alert('選択された章に有効な問題データがありません。'); return; }
+            let filtered = [...database];
+            if (filtered.length === 0) { alert('有効な問題データがありません。data.csvを確認してください。'); return; }
 
             if (document.querySelector('input[name="order"]:checked').value === 'shuffle') {
                 filtered.sort(() => Math.random() - 0.5);
             } else {
-                filtered.sort((a, b) => String(a.ch).localeCompare(String(b.ch)) || String(a.no).localeCompare(String(b.no)));
+                filtered.sort((a, b) => {
+                    let an = parseInt(a.no), bn = parseInt(b.no);
+                    if (!isNaN(an) && !isNaN(bn)) return an - bn;
+                    return String(a.no).localeCompare(String(b.no));
+                });
             }
 
             const countVal = document.getElementById('quiz-count').value;
@@ -364,18 +337,17 @@
             const item = quizQueue[currentIndex];
             document.getElementById('current-index').innerText = `第 ${currentIndex + 1} 問 / 全 ${quizQueue.length} 問`;
             document.getElementById('current-score').innerText = `正解: ${score}`;
-            document.getElementById('card-tag').innerText = `${item.ch} No.${item.no}`;
+            document.getElementById('card-tag').innerText = `No.${item.no}`;
             document.getElementById('question-text').innerText = item.q;
 
             const choicesContainer = document.getElementById('choices-container');
             choicesContainer.innerHTML = '';
 
-            // 4択ボタンの動的生成
             item.choices.forEach((choice, idx) => {
                 const btn = document.createElement('button');
                 btn.className = 'choice-btn';
                 btn.innerHTML = `<span class="choice-num">${idx + 1}</span> <span class="choice-txt"></span>`;
-                btn.querySelector('.choice-txt').innerText = choice; // XSS・文字化け対策
+                btn.querySelector('.choice-txt').innerText = choice; // 文字化け・記号対策
                 btn.onclick = () => selectChoice(idx + 1, btn);
                 choicesContainer.appendChild(btn);
             });
@@ -391,7 +363,7 @@
             allBtns.forEach((btn, i) => {
                 btn.classList.add('disabled');
                 if ((i + 1) === item.ans) {
-                    btn.classList.add('correct-ans'); // 正解ボタンを緑化
+                    btn.classList.add('correct-ans');
                 }
             });
 
@@ -400,17 +372,15 @@
                 score++;
                 document.getElementById('exp-status-title').innerHTML = '<span style="color:var(--success)">⭕ 正解！</span>';
             } else {
-                clickedBtn.classList.add('wrong-ans'); // 選んだ誤答ボタンを赤化
+                clickedBtn.classList.add('wrong-ans');
                 document.getElementById('exp-status-title').innerHTML = '<span style="color:var(--error)">❌ 不正解</span>';
             }
 
             quizHistory.push({ q: item.q, success: isCorrect });
 
-            // 解説エリアの表示
             document.getElementById('explanation-text').innerText = item.exp;
             document.getElementById('explanation-zone').style.display = 'block';
             
-            // iPad等のスクロール追従用
             setTimeout(() => {
                 document.getElementById('explanation-zone').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
             }, 50);
@@ -447,4 +417,3 @@
     </script>
 </body>
 </html>
-
