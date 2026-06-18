@@ -1,1 +1,450 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Adeology - 4択国試マスター</title>
+    <style>
+        :root {
+            --bg-main: #F4F6F9;
+            --bg-card: #FFFFFF;
+            --primary: #3F51B5;
+            --primary-light: #E8EAF6;
+            --success: #2ECC71;
+            --success-light: #E8F8F5;
+            --error: #E74C3C;
+            --error-light: #FDEDEC;
+            --text-main: #2C3E50;
+            --text-dim: #7F8C8D;
+            --border: #D1D5DB;
+        }
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; 
+            background-color: var(--bg-main); 
+            margin: 0; padding: 0; 
+            color: var(--text-main);
+            -webkit-text-size-adjust: 100%;
+        }
+        .container { padding: 20px 15px 60px; max-width: 650px; margin: 0 auto; }
+        h1 { font-size: 1.8rem; font-weight: 800; margin: 10px 0 5px; text-align: center; color: var(--primary); }
+        .subtitle { font-size: 0.85rem; color: var(--text-dim); text-align: center; font-weight: 600; margin-bottom: 25px; }
+        
+        .loading-msg { text-align: center; color: var(--text-dim); font-weight: bold; padding: 40px; }
+        
+        section {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.02);
+        }
+        .section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+        .section-header h3 { margin: 0; font-size: 1rem; font-weight: 800; letter-spacing: 0.05em; }
+        
+        .all-select-label {
+            display: inline-flex; align-items: center; font-size: 0.85rem; font-weight: bold;
+            background-color: #F8F9FA; padding: 5px 12px; border-radius: 8px; border: 1px solid var(--border); cursor: pointer;
+        }
+        .all-select-label input { margin-right: 5px; }
+
+        .checkbox-group { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .btn-label {
+            display: block; background-color: #FFF; border: 1px solid var(--border); padding: 14px;
+            text-align: center; border-radius: 12px; font-weight: bold; font-size: 0.9rem; cursor: pointer; transition: all 0.15s;
+        }
+        .btn-label input { display: none; }
+        .btn-label:has(input:checked) {
+            background-color: var(--primary-light); border-color: var(--primary); color: var(--primary);
+        }
+
+        select {
+            width: 100%; padding: 12px; font-size: 0.95rem; border-radius: 12px;
+            border: 1px solid var(--border); background-color: #FFF; font-weight: 600; color: var(--text-main); outline: none;
+        }
+        .btn-group { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+        .start-btn {
+            width: 100%; padding: 16px; background-color: var(--primary); color: #FFF; border: none;
+            border-radius: 14px; font-size: 1.1rem; font-weight: 800; cursor: pointer;
+            box-shadow: 0 4px 12px rgba(63, 81, 181, 0.3); transition: transform 0.1s;
+        }
+        .start-btn:active { transform: scale(0.98); }
+
+        /* クイズ画面 */
+        .quiz-view, .result-view { display: none; }
+        .progress-bar {
+            display: flex; justify-content: space-between; align-items: center;
+            font-size: 0.85rem; color: var(--text-dim); font-weight: bold; margin-bottom: 12px; padding: 0 5px;
+        }
+        .q-card {
+            background-color: var(--bg-card); border: 1px solid var(--border); border-radius: 24px;
+            padding: 30px 20px; min-height: 120px; display: flex; flex-direction: column;
+            justify-content: center; align-items: center; text-align: center; box-shadow: 0 4px 12px rgba(0,0,0,0.02); position: relative;
+        }
+        .card-tag {
+            position: absolute; top: 15px; font-size: 0.75rem; font-weight: 800;
+            color: var(--text-dim); background-color: #E9ECEF; padding: 4px 12px; border-radius: 20px;
+        }
+        .question-text { font-size: 1.25rem; font-weight: 800; line-height: 1.6; margin: 15px 0 5px; word-break: break-all; }
+
+        /* 4択ボタン */
+        .choices-zone { display: flex; flex-direction: column; gap: 12px; margin-top: 20px; }
+        .choice-btn {
+            width: 100%; padding: 16px 20px; text-align: left; font-size: 1rem; font-weight: 700;
+            background-color: var(--bg-card); border: 2px solid var(--border); border-radius: 16px;
+            cursor: pointer; color: var(--text-main); box-sizing: border-box; transition: all 0.2s;
+            display: flex; align-items: center;
+        }
+        .choice-btn:active:not(.disabled) { background-color: #F0F2F5; }
+        .choice-btn .choice-num {
+            background-color: #E9ECEF; color: var(--text-main); width: 26px; height: 26px;
+            border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+            margin-right: 12px; font-size: 0.85rem; font-weight: 800; flex-shrink: 0;
+        }
+
+        /* 正誤判定スタイル */
+        .choice-btn.correct-ans { background-color: var(--success-light) !important; border-color: var(--success) !important; color: var(--success) !important; }
+        .choice-btn.correct-ans .choice-num { background-color: var(--success) !important; color: white !important; }
+        .choice-btn.wrong-ans { background-color: var(--error-light) !important; border-color: var(--error) !important; color: var(--error) !important; }
+        .choice-btn.wrong-ans .choice-num { background-color: var(--error) !important; color: white !important; }
+        .choice-btn.disabled { cursor: not-allowed; opacity: 0.7; }
+
+        /* 解説エリア */
+        .explanation-zone {
+            margin-top: 20px; background-color: #FFF; border: 1px solid var(--border);
+            border-left: 5px solid var(--primary); border-radius: 14px; padding: 20px; display: none;
+        }
+        .exp-title { font-weight: 800; font-size: 1.05rem; margin-bottom: 8px; display: flex; align-items: center; }
+        .exp-text { font-size: 0.95rem; line-height: 1.5; color: #34495E; }
+        .next-btn {
+            width: 100%; padding: 15px; background-color: var(--primary); color: white; border: none;
+            border-radius: 12px; font-size: 1rem; font-weight: 800; cursor: pointer; margin-top: 15px;
+            box-shadow: 0 4px 8px rgba(63, 81, 181, 0.2);
+        }
+
+        /* 結果画面 */
+        .result-card { background-color: #FFF; border: 1px solid var(--border); border-radius: 24px; padding: 40px 20px; text-align: center; margin-bottom: 20px; }
+        .score-circle {
+            width: 130px; height: 130px; border-radius: 50%; background-color: var(--primary-light);
+            color: var(--primary); font-size: 2rem; font-weight: 900; display: flex; align-items: center; justify-content: center; margin: 0 auto 20px;
+        }
+        .history-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; background: #FFF; border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+        .history-table th, .history-table td { padding: 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+        .history-table th { background: #F8F9FA; font-weight: 800; }
+        .status-cell { font-size: 1.2rem; font-weight: bold; text-align: center; width: 40px; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>Adeology</h1>
+        <div class="subtitle">4択問題・国家試験徹底対策システム</div>
+
+        <div id="loading-view" class="loading-msg">⏳ data.csv を解析中...</div>
+
+        <div id="setup-view" style="display: none;">
+            <section>
+                <div class="section-header">
+                    <h3>出題カテゴリ選択</h3>
+                    <label class="all-select-label">
+                        <input type="checkbox" id="all-chapters-checkbox" checked onchange="toggleAllChapters(this)">全選択
+                    </label>
+                </div>
+                <div class="checkbox-group" id="chapters-box-container">
+                    </div>
+            </section>
+
+            <section>
+                <h3>出題問数</h3>
+                <select id="quiz-count">
+                    <option value="5">5 問</option>
+                    <option value="10" selected>10 問</option>
+                    <option value="30">30 問</option>
+                    <option value="all">全問出題</option>
+                </select>
+            </section>
+
+            <section>
+                <h3>出題順序</h3>
+                <div class="btn-group">
+                    <label class="btn-label"><input type="radio" name="order" value="shuffle" checked>ランダム</label>
+                    <label class="btn-label"><input type="radio" name="order" value="normal">番号順</label>
+                </div>
+            </section>
+
+            <button class="start-btn" onclick="startQuiz()">演習を開始する 🚀</button>
+        </div>
+
+        <div id="quiz-view" class="quiz-view">
+            <div class="progress-bar">
+                <span id="current-index">第 1 問</span>
+                <span id="current-score">正解: 0</span>
+            </div>
+
+            <div class="q-card">
+                <div class="card-tag" id="card-tag">第 0 章</div>
+                <div class="question-text" id="question-text">問題文</div>
+            </div>
+
+            <div class="choices-zone" id="choices-container">
+                </div>
+
+            <div class="explanation-zone" id="explanation-zone">
+                <div class="exp-title" id="exp-status-title">❌ 不正解</div>
+                <div class="exp-text" id="explanation-text">ここに解説が表示されます。</div>
+                <button class="next-btn" onclick="nextQuestion()">次の問題へ ➔</button>
+            </div>
+        </div>
+
+        <div id="result-view" class="result-view">
+            <div class="result-card">
+                <div class="score-circle" id="final-score">0 / 0</div>
+                <h3>演習終了！</h3>
+                <p>この調子で繰り返し復習し、知識を定着させましょう。</p>
+                <button class="start-btn" onclick="resetApp()">もう一度挑戦する</button>
+            </div>
+
+            <section style="padding:10px; border-radius:14px;">
+                <h4 style="margin: 10px;">📊 今回の演習結果</h4>
+                <table class="history-table">
+                    <thead>
+                        <tr>
+                            <th>問題内容</th>
+                            <th style="text-align:center; width:50px;">結果</th>
+                        </tr>
+                    </thead>
+                    <tbody id="history-table-body"></tbody>
+                </table>
+            </section>
+        </div>
+    </div>
+
+    <script>
+        let database = [];
+        let availableChapters = [];
+        let quizQueue = [];
+        let currentIndex = 0;
+        let score = 0;
+        let hasAnswered = false;
+        let quizHistory = [];
+
+        window.addEventListener('DOMContentLoaded', () => {
+            fetchCSV();
+        });
+
+        function fetchCSV() {
+            fetch('data.csv')
+                .then(res => {
+                    if (!res.ok) throw new Error('data.csv の読み込みに失敗しました。');
+                    return res.text();
+                })
+                .then(text => {
+                    parseCSV(text);
+                    buildChapterFilters();
+                    document.getElementById('loading-view').style.display = 'none';
+                    document.getElementById('setup-view').style.display = 'block';
+                })
+                .catch(err => {
+                    document.getElementById('loading-view').innerHTML = `<span style="color:var(--error)">❌ エラー: data.csv が見つからないか、構造が空です。リリポストを確認してください。</span>`;
+                });
+        }
+
+        // 高精度RFC準拠のCSVパーサー（列ズレを徹底防止）
+        function parseCSV(text) {
+            const lines = [];
+            let row = [];
+            let curr = '';
+            let inQuotes = false;
+
+            for (let i = 0; i < text.length; i++) {
+                let char = text[text.charCodeAt(i) === 0xFEFF ? i+1 : i];
+                if (text.charCodeAt(i) === 0xFEFF) { i++; continue; }
+                let next = text[i+1];
+
+                if (char === '"') {
+                    if (inQuotes && next === '"') { curr += '"'; i++; }
+                    else { inQuotes = !inQuotes; }
+                } else if (char === ',' && !inQuotes) {
+                    row.push(curr.trim()); curr = '';
+                } else if ((char === '\r' || char === '\n') && !inQuotes) {
+                    if (char === '\r' && next === '\n') i++;
+                    row.push(curr.trim());
+                    if (row.some(c => c !== '')) lines.push(row);
+                    row = []; curr = '';
+                } else {
+                    curr += char;
+                }
+            }
+            if (curr || row.length > 0) { row.push(curr.trim()); if (row.some(c => c !== '')) lines.push(row); }
+
+            let startIdx = 0;
+            if (lines.length > 0 && (lines[0][0].includes('ch') || lines[0][0].includes('章') || lines[0][0].includes('no'))) {
+                startIdx = 1;
+            }
+
+            for (let i = startIdx; i < lines.length; i++) {
+                const cols = lines[i];
+                if (cols.length < 3) continue;
+
+                // フォーマット自動識別ロジック
+                let chapter = cols[0]; // 列1: 章
+                let no = cols[1];      // 列2: 番号
+                let question = cols[2];// 列3: 問題文
+                
+                let c1 = cols[3] || '';
+                let c2 = cols[4] || '';
+                let c3 = cols[5] || '';
+                let c4 = cols[6] || '';
+                let correctAns = parseInt(cols[7]) || 1;
+                let explanation = cols[8] || '解説はありません。';
+
+                if (question) {
+                    database.push({
+                        ch: chapter, no: no, q: question,
+                        choices: [c1, c2, c3, c4].filter(c => c !== ''),
+                        ans: correctAns, exp: explanation
+                    });
+                    if (!availableChapters.includes(chapter)) {
+                        availableChapters.push(chapter);
+                    }
+                }
+            }
+        }
+
+        // CSVから抽出した章リストを元に画面のフィルターボタンを動的生成
+        function buildChapterFilters() {
+            const container = document.getElementById('chapters-box-container');
+            container.innerHTML = '';
+            availableChapters.sort().forEach(ch => {
+                const label = document.createElement('label');
+                label.className = 'btn-label';
+                label.innerHTML = `<input type="checkbox" name="chapter" value="${ch}" checked onchange="onIndividualChange()">${ch}`;
+                container.appendChild(label);
+            });
+        }
+
+        function toggleAllChapters(master) {
+            document.querySelectorAll('input[name="chapter"]').forEach(cb => cb.checked = master.checked);
+        }
+
+        function onIndividualChange() {
+            const cbs = document.querySelectorAll('input[name="chapter"]');
+            document.getElementById('all-chapters-checkbox').checked = (Array.from(cbs).filter(c => c.checked).length === cbs.length);
+        }
+
+        function startQuiz() {
+            const selected = Array.from(document.querySelectorAll('input[name="chapter"]:checked')).map(c => c.value);
+            if (selected.length === 0) { alert('出題するカテゴリを1つ以上選んでください。'); return; }
+
+            let filtered = database.filter(item => selected.includes(item.ch));
+            if (filtered.length === 0) { alert('選択された章に有効な問題データがありません。'); return; }
+
+            if (document.querySelector('input[name="order"]:checked').value === 'shuffle') {
+                filtered.sort(() => Math.random() - 0.5);
+            } else {
+                filtered.sort((a, b) => String(a.ch).localeCompare(String(b.ch)) || String(a.no).localeCompare(String(b.no)));
+            }
+
+            const countVal = document.getElementById('quiz-count').value;
+            let limit = countVal === 'all' ? filtered.length : Math.min(parseInt(countVal), filtered.length);
+            
+            quizQueue = filtered.slice(0, limit);
+            currentIndex = 0; score = 0; quizHistory = [];
+
+            document.getElementById('setup-view').style.display = 'none';
+            document.getElementById('quiz-view').style.display = 'block';
+            showQuestion();
+        }
+
+        function showQuestion() {
+            hasAnswered = false;
+            document.getElementById('explanation-zone').style.display = 'none';
+            
+            const item = quizQueue[currentIndex];
+            document.getElementById('current-index').innerText = `第 ${currentIndex + 1} 問 / 全 ${quizQueue.length} 問`;
+            document.getElementById('current-score').innerText = `正解: ${score}`;
+            document.getElementById('card-tag').innerText = `${item.ch} No.${item.no}`;
+            document.getElementById('question-text').innerText = item.q;
+
+            const choicesContainer = document.getElementById('choices-container');
+            choicesContainer.innerHTML = '';
+
+            // 4択ボタンの動的生成
+            item.choices.forEach((choice, idx) => {
+                const btn = document.createElement('button');
+                btn.className = 'choice-btn';
+                btn.innerHTML = `<span class="choice-num">${idx + 1}</span> <span class="choice-txt"></span>`;
+                btn.querySelector('.choice-txt').innerText = choice; // XSS・文字化け対策
+                btn.onclick = () => selectChoice(idx + 1, btn);
+                choicesContainer.appendChild(btn);
+            });
+        }
+
+        function selectChoice(selectedNum, clickedBtn) {
+            if (hasAnswered) return;
+            hasAnswered = true;
+
+            const item = quizQueue[currentIndex];
+            const allBtns = document.querySelectorAll('.choice-btn');
+            
+            allBtns.forEach((btn, i) => {
+                btn.classList.add('disabled');
+                if ((i + 1) === item.ans) {
+                    btn.classList.add('correct-ans'); // 正解ボタンを緑化
+                }
+            });
+
+            const isCorrect = (selectedNum === item.ans);
+            if (isCorrect) {
+                score++;
+                document.getElementById('exp-status-title').innerHTML = '<span style="color:var(--success)">⭕ 正解！</span>';
+            } else {
+                clickedBtn.classList.add('wrong-ans'); // 選んだ誤答ボタンを赤化
+                document.getElementById('exp-status-title').innerHTML = '<span style="color:var(--error)">❌ 不正解</span>';
+            }
+
+            quizHistory.push({ q: item.q, success: isCorrect });
+
+            // 解説エリアの表示
+            document.getElementById('explanation-text').innerText = item.exp;
+            document.getElementById('explanation-zone').style.display = 'block';
+            
+            // iPad等のスクロール追従用
+            setTimeout(() => {
+                document.getElementById('explanation-zone').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }, 50);
+        }
+
+        function nextQuestion() {
+            currentIndex++;
+            if (currentIndex < quizQueue.length) {
+                showQuestion();
+            } else {
+                showResult();
+            }
+        }
+
+        function showResult() {
+            document.getElementById('quiz-view').style.display = 'none';
+            document.getElementById('result-view').style.display = 'block';
+            document.getElementById('final-score').innerText = `${score} / ${quizQueue.length}`;
+
+            const tbody = document.getElementById('history-table-body');
+            tbody.innerHTML = '';
+            quizHistory.forEach((h, idx) => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td><strong>${idx + 1}問目: ${h.q}</strong></td>
+                                <td class="status-cell">${h.success ? '<span style="color:var(--success)">⭕</span>' : '<span style="color:var(--error)">❌</span>'}</td>`;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function resetApp() {
+            document.getElementById('result-view').style.display = 'none';
+            document.getElementById('setup-view').style.display = 'block';
+        }
+    </script>
+</body>
+</html>
 
